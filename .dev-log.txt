@@ -1,0 +1,47 @@
+
+> safesupp-ai@1.0.0 dev
+> next dev -p 3100
+
+▲ Next.js 16.5.3 (Turbopack)
+- Local:         http://localhost:3100
+- Network:       http://100.123.255.117:3100
+✓ Ready in 739ms
+✓ Running next.config.ts took 63ms
+
+✓ Generated AGENTS.md for AI agents. Set `agentRules: false` in next.config to disable.
+✓ Generated upgrade instructions in AGENTS.md. Set `experimental.agentUpgrade: false` in next.config to disable.
+ GET / 200 in 457ms (next.js: 241ms, application-code: 216ms)
+ GET /api/analyze 200 in 160ms (next.js: 128ms, application-code: 32ms)
+ POST /api/analyze 200 in 15ms (next.js: 1.8ms, application-code: 13ms)
+ POST /api/analyze 200 in 16ms (next.js: 3ms, application-code: 13ms)
+ POST /api/analyze 400 in 10ms (next.js: 3ms, application-code: 6ms)
+ POST /api/analyze 400 in 8ms (next.js: 2ms, application-code: 6ms)
+ POST /api/analyze 200 in 19ms (next.js: 4ms, application-code: 15ms)
+ GET / 200 in 71ms (next.js: 5ms, application-code: 66ms)
+  Turbopack has seen frequent file updates and is waiting for the filesystem to settle (0.5s elapsed so far; last modified: "\\\\?\\C:\\Users\\bw482\\WorkBuddy AI\\2026-12-23-23-33-57\\node_modules\\playwright-core").
+ GET / 200 in 56ms (next.js: 3ms, application-code: 52ms)
+ POST /api/analyze 200 in 20ms (next.js: 4ms, application-code: 16ms)
+ POST /api/analyze 200 in 26ms (next.js: 5ms, application-code: 22ms)
+ POST /api/analyze 200 in 30ms (next.js: 3ms, application-code: 27ms)
+ GET / 200 in 39ms (next.js: 1.2ms, application-code: 38ms)
+ POST /api/analyze 200 in 34ms (next.js: 5ms, application-code: 29ms)
+ GET / 200 in 48ms (next.js: 2ms, application-code: 46ms)
+ POST /api/analyze 200 in 21ms (next.js: 4ms, application-code: 17ms)
+ POST /api/analyze 200 in 28ms (next.js: 5ms, application-code: 23ms)
+ POST /api/analyze 200 in 20ms (next.js: 1.8ms, application-code: 19ms)
+ GET / 200 in 78ms (next.js: 1.2ms, application-code: 77ms)
+ GET / 200 in 47ms (next.js: 3ms, application-code: 44ms)
+ GET / 200 in 43ms (next.js: 1.3ms, application-code: 41ms)
+ POST /api/analyze 200 in 17ms (next.js: 4ms, application-code: 12ms)
+ POST /api/analyze 200 in 20ms (next.js: 5ms, application-code: 16ms)
+ POST /api/analyze 200 in 17ms (next.js: 4ms, application-code: 13ms)
+ POST /api/analyze 200 in 14ms (next.js: 3ms, application-code: 11ms)
+ GET / 200 in 89ms (next.js: 4ms, application-code: 85ms)
+ POST /api/analyze 200 in 22ms (next.js: 4ms, application-code: 18ms)
+ GET / 200 in 47ms (next.js: 1.3ms, application-code: 45ms)
+ POST /api/analyze 200 in 21ms (next.js: 5ms, application-code: 16ms)
+ POST /api/analyze 200 in 18ms (next.js: 3ms, application-code: 15ms)
+ POST /api/analyze 200 in 25ms (next.js: 6ms, application-code: 19ms)
+ POST /api/analyze 200 in 25ms (next.js: 4ms, application-code: 21ms)
+ GET / 200 in 54ms (next.js: 3ms, application-code: 51ms)
+ POST /api/analyze 200 in 27ms (next.js: 4ms, application-code: 23ms)
