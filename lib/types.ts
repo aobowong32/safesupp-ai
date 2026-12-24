@@ -23,6 +23,24 @@ export interface SavedSupplement extends SupplementAnalysis {
   en: SupplementAnalysis;
 }
 
+/** /api/ask 的回傳格式 */
+export interface AskResponse {
+  ok: boolean;
+  answer: string;
+  source: "azure" | "openrouter" | "gemini" | "mock";
+  model?: string;
+  note?: string;
+}
+
+export interface AskContext {
+  product_name: string;
+  plain_summary: string;
+  dosage: string;
+  key_ingredients: string[];
+  precautions: string[];
+  listSummary?: string; // 用家清單其他保健品摘要
+}
+
 /** /api/analyze 的回傳格式 */
 export interface AnalyzeResponse {
   ok: boolean;

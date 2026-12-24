@@ -13,6 +13,7 @@ import {
 interface Props {
   lang: Lang;
   config: ApiConfig | null;
+  serverReady?: boolean;
   onSave: (config: ApiConfig) => void;
   onClear: () => void;
 }
@@ -30,7 +31,7 @@ function providerName(p: ApiProvider): string {
 }
 
 /** AI 設定面板：用家可即時貼上 OpenRouter / Azure OpenAI / Gemini 設定，唔使改檔案或重啟 */
-export default function ApiSettings({ lang, config, onSave, onClear }: Props) {
+export default function ApiSettings({ lang, config, serverReady = false, onSave, onClear }: Props) {
   const zh = lang === "zh";
   const [open, setOpen] = useState(false);
   const [provider, setProvider] = useState<ApiProvider>(config?.provider ?? "openrouter");
@@ -150,7 +151,8 @@ export default function ApiSettings({ lang, config, onSave, onClear }: Props) {
   };
 
   const configured = Boolean(config?.key);
-  const providerLabel = config ? providerName(config.provider) : "OpenRouter";
+  const liveReady = configured || serverReady;
+  const providerLabel = config ? providerName(config.provider) : "Azure OpenAI";
 
   return (
     <section aria-label={zh ? "AI 設定" : "AI settings"} className="ss-card overflow-hidden">
@@ -168,19 +170,23 @@ export default function ApiSettings({ lang, config, onSave, onClear }: Props) {
                 ? zh
                   ? `已設定 ${providerLabel} · 真實圖片辨識已啟用`
                   : `${providerLabel} saved · real image recognition enabled`
-                : zh
-                  ? "未設定 Key 時會用示範模式；支援 OpenRouter、Azure OpenAI、Google Gemini"
-                  : "No key yet: demo mode is used. Supports OpenRouter, Azure OpenAI and Google Gemini."}
+                : serverReady
+                  ? zh
+                    ? "伺服器已連接 Azure OpenAI · 上載相片及範例均用真實 AI 圖片辨識"
+                    : "Server-connected Azure OpenAI · photo uploads and samples use real image recognition"
+                  : zh
+                    ? "未設定 Key 時會用示範模式；支援 OpenRouter、Azure OpenAI、Google Gemini"
+                    : "No key yet: demo mode is used. Supports OpenRouter, Azure OpenAI and Google Gemini."}
             </p>
           </div>
         </div>
         <div className="flex items-center gap-2">
           <span
             className={`rounded-full px-3 py-1 text-[0.85rem] font-black ${
-              configured ? "bg-emerald-100 text-emerald-600" : "bg-amber-100 text-navy-900"
+              liveReady ? "bg-emerald-100 text-emerald-600" : "bg-amber-100 text-navy-900"
             }`}
           >
-            {configured ? (zh ? "真實 AI" : "Live AI") : zh ? "示範模式" : "Demo mode"}
+            {liveReady ? (zh ? "真實 AI" : "Live AI") : zh ? "示範模式" : "Demo mode"}
           </span>
           <button
             type="button"

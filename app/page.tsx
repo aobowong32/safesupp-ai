@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Header from "@/components/Header";
 import Disclaimer from "@/components/Disclaimer";
 import ApiSettings from "@/components/ApiSettings";
@@ -8,6 +8,7 @@ import UploadZone from "@/components/UploadZone";
 import ResultCard from "@/components/ResultCard";
 import OverlapAlert from "@/components/OverlapAlert";
 import MyList from "@/components/MyList";
+import AskAI from "@/components/AskAI";
 import { SAMPLE_SUPPLEMENTS } from "@/lib/samples";
 import { findOverlaps } from "@/lib/overlap";
 import { makeLabelImage } from "@/lib/labelImage";
@@ -70,12 +71,31 @@ export default function Home() {
   const [lastSampleId, setLastSampleId] = useState<string | null>(null);
 
   const { list, add, remove, clear } = useMyList();
+  const [serverReady, setServerReady] = useState(false);
   const tts = useReadAloud();
+
+  useEffect(() => {
+    fetch("/api/analyze")
+      .then((r) => r.json())
+      .then((j) => setServerReady(Boolean(j?.configured?.azure)))
+      .catch(() => setServerReady(false));
+  }, []);
   const apiCfg = useApiConfig();
 
   const zh = lang === "zh";
   const display: SupplementAnalysis | null = zh ? resultZh : resultEn;
   const overlaps = useMemo(() => findOverlaps(list), [list]);
+  const apiHeaders = useMemo<Record<string, string>>(() => {
+    if (!apiCfg.config?.key) return {};
+    const h: Record<string, string> = {
+      "x-ai-provider": apiCfg.config.provider,
+      "x-ai-key": apiCfg.config.key,
+      "x-ai-model": apiCfg.config.model,
+    };
+    if (apiCfg.config.endpoint) h["x-ai-endpoint"] = apiCfg.config.endpoint;
+    if (apiCfg.config.apiVersion) h["x-ai-version"] = apiCfg.config.apiVersion;
+    return h;
+  }, [apiCfg.config]);
 
   const ensurePair = useCallback(
     (data: SupplementAnalysis, target: Lang, sampleId?: string) => {
@@ -124,8 +144,8 @@ export default function Home() {
       setNote(undefined);
       tts.stop();
       try {
-        if (apiCfg.config?.key) {
-          // 已設定真 API Key：畫一張範例標籤圖，行真實 AI 辨識
+        if (apiCfg.config?.key || serverReady) {
+          // 已設定個人 Key 或伺服器已連接 Azure：畫一張範例標籤圖，行真實 AI 圖片辨識
           const dataUrl = makeLabelImage(sample.labelText, "DIETARY SUPPLEMENT");
           setPreviewUrl(dataUrl);
           setPreviewName(sample.meta[lang]);
@@ -173,7 +193,7 @@ export default function Home() {
         setStatus("");
       }
     },
-    [apiCfg.config, ensurePair, lang, postAnalyze, tts, zh]
+    [apiCfg.config, ensurePair, lang, postAnalyze, serverReady, tts, zh]
   );
 
   const runFile = useCallback(
@@ -264,6 +284,7 @@ export default function Home() {
         onLangChange={handleLangChange}
         big={big}
         onBigToggle={() => setBig((v) => !v)}
+        serverReady={serverReady}
         modeInfo={
           source
             ? { source, model }
@@ -279,6 +300,7 @@ export default function Home() {
         <ApiSettings
           lang={lang}
           config={apiCfg.config}
+          serverReady={serverReady}
           onSave={apiCfg.save}
           onClear={apiCfg.clear}
         />
@@ -324,6 +346,16 @@ export default function Home() {
             ttsSupported={tts.supported}
             onRead={(segs) => tts.speak(segs, lang)}
             onStop={tts.stop}
+          />
+        )}
+
+        {display && source && (
+          <AskAI
+            lang={lang}
+            data={display}
+            list={list}
+            apiHeaders={apiHeaders}
+            onReadAloud={(text) => tts.speak([{ label: zh ? "AI 回答" : "AI answer", text }], lang)}
           />
         )}
 

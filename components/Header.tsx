@@ -8,15 +8,20 @@ interface Props {
   big: boolean;
   onBigToggle: () => void;
   modeInfo: { source: string; model: string } | null;
+  serverReady?: boolean;
 }
 
 /** 頁首：品牌、語言切換（繁中／English）、特大字體開關 */
-export default function Header({ lang, onLangChange, big, onBigToggle, modeInfo }: Props) {
+export default function Header({ lang, onLangChange, big, onBigToggle, modeInfo, serverReady }: Props) {
   const zh = lang === "zh";
   const modeText = !modeInfo
-    ? zh
-      ? "示範模式：Mock Simulation"
-      : "Demo mode: Mock Simulation"
+    ? serverReady
+      ? zh
+        ? "AI 已啟用（Azure OpenAI）：上載相片即時分析"
+        : "AI ready (Azure OpenAI): upload a label to analyse"
+      : zh
+        ? "示範模式：Mock Simulation"
+        : "Demo mode: Mock Simulation"
     : modeInfo.source === "gemini"
       ? zh
         ? `AI：Gemini（${modeInfo.model}）`
