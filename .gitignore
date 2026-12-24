@@ -30,4 +30,14 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-.vercel
+# local agent / build artifacts (do not publish)
+.workbuddy-ai/
+demo-output/
+.youtube-profile/
+.youtube-*.png
+.youtube-*.json
+.youtube-*.log
+scripts/upload-youtube.mjs
+scripts/build-final-video.py
+scripts/generate-tts.py
+scripts/record-demo.mjs
