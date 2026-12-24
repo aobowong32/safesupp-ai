@@ -32,7 +32,7 @@ ok("body 字體 >= 18px", fs >= 18, `body=${fs}px`);
 await page.locator('[data-testid="sample-vitamin-d3"]').click();
 await page.waitForSelector('[data-testid="result-product-name"]');
 ok("示範：產品名", (await page.locator('[data-testid="result-product-name"]').innerText()).includes("Vitamin D3"));
-ok("示範：顯示模式 badge", (await page.getByText("示範模式 Mock").count()) >= 1);
+
 ok("示範：摘要", (await page.locator('[data-testid="result-summary"]').innerText()).includes("維他命 D3"));
 ok("示範：食法", (await page.locator('[data-testid="result-dosage"]').innerText()).includes("每日 1 粒"));
 

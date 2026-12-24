@@ -9,12 +9,12 @@ export default function Disclaimer({ lang, compact = false }: { lang: Lang; comp
     <aside
       role="note"
       aria-label={zh ? "醫療免責聲明" : "Medical disclaimer"}
-      className={`w-full rounded-2xl border-[3px] border-amber-400 bg-amber-300 text-navy-950 ${
-        compact ? "px-4 py-3 text-[1rem]" : "px-5 py-4 text-[1.0625rem] md:text-[1.125rem]"
-      } font-bold leading-snug shadow-[0_2px_0_0_#e9a800]`}
+      className={`ss-card-amber w-full px-5 py-4 text-navy-950 ${
+        compact ? "text-[1rem]" : "text-[1.0625rem] md:text-[1.125rem]"
+      } font-bold leading-snug`}
     >
       <div className="flex items-start gap-3">
-        <span aria-hidden="true" className="mt-[2px] text-[1.4em] leading-none">
+        <span aria-hidden="true" className="mt-[2px] shrink-0 text-[1.4em] leading-none">
           ⚠️
         </span>
         <p className="font-bold">

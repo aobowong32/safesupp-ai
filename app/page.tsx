@@ -12,14 +12,12 @@ import { findOverlaps } from "@/lib/overlap";
 import { useMyList } from "@/lib/useMyList";
 import { useReadAloud } from "@/lib/useReadAloud";
 import {
-  normalizeAnalysis,
   type AnalyzeResponse,
   type Lang,
   type SavedSupplement,
   type SupplementAnalysis,
 } from "@/lib/types";
 
-/** 將圖片檔案縮到最多 1280px 並轉成 JPEG data URL，減少上載負擔同 API payload */
 async function fileToDataUrl(file: File, maxDim = 1280): Promise<string> {
   const dataUrl = await new Promise<string>((resolve, reject) => {
     const fr = new FileReader();
@@ -58,7 +56,6 @@ export default function Home() {
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
 
-  // 兩語版本：resultZh 用中文，resultEn 用英文；顯示時依 lang 揀
   const [resultZh, setResultZh] = useState<SupplementAnalysis | null>(null);
   const [resultEn, setResultEn] = useState<SupplementAnalysis | null>(null);
   const [source, setSource] = useState<Source | null>(null);
@@ -74,10 +71,8 @@ export default function Home() {
 
   const zh = lang === "zh";
   const display: SupplementAnalysis | null = zh ? resultZh : resultEn;
-
   const overlaps = useMemo(() => findOverlaps(list), [list]);
 
-  /** 確保兩語都齊（只用一種語言呼叫 API，另一語用陣列版本補上） */
   const ensurePair = useCallback(
     (data: SupplementAnalysis, target: Lang, sampleId?: string) => {
       const sample = sampleId ? SAMPLE_SUPPLEMENTS.find((s) => s.id === sampleId) : undefined;
@@ -86,13 +81,8 @@ export default function Home() {
         setResultEn(sample.en);
         return;
       }
-      if (target === "zh") {
-        setResultZh(data);
-        // 其餘語言未即時有 → 用同一個物件頂住（顯示前會 fallback）
-        setResultEn((prev) => prev);
-      } else {
-        setResultEn(data);
-      }
+      if (target === "zh") setResultZh(data);
+      else setResultEn(data);
     },
     []
   );
@@ -120,7 +110,6 @@ export default function Home() {
       setNote(undefined);
       tts.stop();
       try {
-        // 都經 /api/analyze（sampleId 模式），確保示範路徑同真實一致
         const json = await postAnalyze({ sampleId, lang });
         ensurePair(json.data, lang, sampleId);
         setSource(json.source);
@@ -131,7 +120,6 @@ export default function Home() {
         setAddedHint("none");
         setLastSampleId(sampleId);
       } catch {
-        // 後備：直接使用內置資料，示範永不出錯
         ensurePair(sample[lang], lang, sampleId);
         setSource("mock");
         setModel("mock-simulation");
@@ -174,7 +162,6 @@ export default function Home() {
         setNote(json.note);
         setAddedHint("none");
       } catch {
-        // 失敗時都用 Mock 頂住（不顯示錯誤畫面）
         const fallback = SAMPLE_SUPPLEMENTS[0][lang];
         if (lang === "zh") {
           setResultZh(fallback);
@@ -185,11 +172,7 @@ export default function Home() {
         }
         setSource("mock");
         setModel("mock-simulation");
-        setNote(
-          zh
-            ? "網絡或 AI 服務暫時未能回應，已用示範資料顯示。"
-            : "The network or AI service did not respond; showing demo data instead."
-        );
+        setNote(zh ? "網絡或 AI 服務暫時未能回應，已用示範資料顯示。" : "Network or AI service unavailable; showing demo data.");
         setAddedHint("none");
       } finally {
         setBusy(false);
@@ -207,13 +190,7 @@ export default function Home() {
       setAddedHint("exists");
       return;
     }
-    const item: SavedSupplement = {
-      id,
-      addedAt: Date.now(),
-      ...resultZh,
-      zh: resultZh,
-      en: resultEn,
-    };
+    const item: SavedSupplement = { id, addedAt: Date.now(), ...resultZh, zh: resultZh, en: resultEn };
     add(item);
     setAddedHint("added");
   }, [add, lastSampleId, list, resultEn, resultZh]);
@@ -222,7 +199,6 @@ export default function Home() {
     async (l: Lang) => {
       if (l === lang) return;
       setLang(l);
-      // 如果該語言版本未齊，用同一張相向 API 攞返該語版本
       const have = l === "zh" ? resultZh : resultEn;
       if (have) return;
       try {
@@ -235,14 +211,14 @@ export default function Home() {
           if (sample) ensurePair(sample[l], l, lastSampleId);
         }
       } catch {
-        // 忽略：維持現有語言內容
+        // ignore
       }
     },
     [ensurePair, lang, lastSampleId, postAnalyze, previewUrl, resultEn, resultZh]
   );
 
   return (
-    <div id="app-root" data-big={big} className="min-h-screen bg-white">
+    <div id="app-root" data-big={big} className="min-h-screen bg-paper">
       <Header
         lang={lang}
         onLangChange={handleLangChange}
@@ -251,49 +227,34 @@ export default function Home() {
         modeInfo={source ? { source, model } : null}
       />
 
-      <main className="mx-auto flex max-w-5xl flex-col gap-5 px-4 py-5 md:px-6 md:py-7">
-        {/* 頂部顯眼免責聲明 */}
+      <main className="mx-auto flex max-w-5xl flex-col gap-6 px-4 py-6 md:px-6 md:py-8">
         <Disclaimer lang={lang} />
 
-        <UploadZone
-          lang={lang}
-          busy={busy}
-          statusText={status}
-          onFile={runFile}
-          onSample={runSample}
-        />
+        <UploadZone lang={lang} busy={busy} statusText={status} onFile={runFile} onSample={runSample} />
 
-        {/* 已上載圖片預覽（真圖先用） */}
         {previewUrl && (
-          <section
-            aria-label={zh ? "你上載嘅標籤相片" : "Your uploaded label photo"}
-            className="rounded-3xl border-[3px] border-navy-900 bg-white p-4"
-          >
-            <p className="text-[1.05rem] font-bold text-navy-900">
+          <section aria-label={zh ? "你上載嘅標籤相片" : "Your uploaded label photo"} className="ss-card p-4 md:p-5">
+            <p className="text-[1.05rem] font-bold text-ink-light">
               {zh ? "你上載嘅相片：" : "Your uploaded photo: "}
               <span className="font-black text-navy-950">{previewName}</span>
             </p>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={previewUrl}
               alt={zh ? "保健品標籤相片預覽" : "Uploaded supplement label preview"}
-              className="mt-2 max-h-[260px] w-full rounded-xl border-2 border-navy-900 object-contain"
+              className="mt-2 max-h-[260px] w-full rounded-xl border border-border object-contain"
             />
           </section>
         )}
 
-        {/* 示範模式時顯示「模擬標籤」文字，等評審知道 AI 讀到啲乜 */}
         {!previewUrl && lastSampleId && source === "mock" && (
-          <p className="rounded-2xl border-2 border-dashed border-navy-900/40 bg-navy-100/60 px-4 py-3 text-[1.05rem] font-semibold text-navy-900">
-            <span className="font-black">{zh ? "示範標籤（模擬文字）：" : "Sample label (simulated text): "}</span>
+          <div className="rounded-2xl border border-dashed border-navy-900/30 bg-navy-50 px-4 py-3 text-[1.05rem] font-semibold text-ink-light">
+            <span className="font-black text-navy-900">{zh ? "示範標籤（模擬文字）：" : "Sample label (simulated text): "}</span>
             {SAMPLE_SUPPLEMENTS.find((s) => s.id === lastSampleId)?.labelText}
-          </p>
+          </div>
         )}
 
-        {/* 重複成分警告：出現於結果卡之前，最顯眼 */}
         <OverlapAlert lang={lang} overlaps={overlaps} />
 
-        {/* 分析結果卡 */}
         {display && source && (
           <ResultCard
             lang={lang}
@@ -313,23 +274,14 @@ export default function Home() {
           />
         )}
 
-        {/* 我的保健品清單 */}
-        <MyList
-          lang={lang}
-          list={list}
-          overlaps={overlaps}
-          onRemove={remove}
-          onClear={() => {
-            clear();
-          }}
-        />
+        <MyList lang={lang} list={list} overlaps={overlaps} onRemove={remove} onClear={() => clear()} />
 
-        {/* 使用小貼士 */}
-        <section className="rounded-3xl border-[3px] border-navy-900 bg-navy-100 p-5 md:p-6">
-          <h2 className="text-[1.4rem] font-black text-navy-950">
-            {zh ? "點樣用最安全？" : "How to use it safely"}
-          </h2>
-          <ol className="mt-3 list-decimal space-y-2 pl-6 text-[1.15rem] font-semibold leading-snug text-navy-950">
+        <section className="ss-card p-6 md:p-8">
+          <div className="mb-4 flex items-center gap-3">
+            <span className="grid h-10 w-10 place-items-center rounded-xl bg-navy-900 text-[1.4rem] text-amber-400">🛡️</span>
+            <h2 className="text-[1.4rem] font-black text-navy-950">{zh ? "點樣用最安全？" : "How to use it safely"}</h2>
+          </div>
+          <ol className="list-decimal space-y-3 pl-6 text-[1.15rem] font-semibold leading-snug text-ink-light">
             {zh ? (
               <>
                 <li>影相前擦一擦樽身，確保「Supplement Facts」成分表同「Suggested Use」食法清楚入鏡。</li>
@@ -348,12 +300,11 @@ export default function Home() {
           </ol>
         </section>
 
-        {/* 底部顯眼免責聲明 */}
         <Disclaimer lang={lang} compact />
       </main>
 
-      <footer className="border-t-4 border-navy-800 bg-navy-950 px-4 py-5 text-navy-100 md:px-6">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2 text-[1rem] font-semibold">
+      <footer className="border-t border-navy-800 bg-navy-950 px-4 py-6 text-navy-100 md:px-6">
+        <div className="mx-auto flex max-w-5xl flex-col gap-2 text-[1rem] font-semibold sm:flex-row sm:items-center sm:justify-between">
           <p>SafeSupp AI · {zh ? "為 GenHacks・AI for Humanity・ForgeHacks December 2026 而設" : "Built for GenHacks, AI for Humanity & ForgeHacks December 2026"}</p>
           <p className="text-amber-300">{zh ? "長者友善 · 高對比 · 粵語朗讀" : "Elder-friendly · High contrast · Cantonese read-aloud"}</p>
         </div>
