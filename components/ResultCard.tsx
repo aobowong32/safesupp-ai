@@ -65,7 +65,7 @@ export default function ResultCard({
           </h2>
         </div>
         <span className={`shrink-0 rounded-full px-4 py-1.5 text-[0.9rem] font-black ${source === "mock" ? "bg-amber-300 text-navy-950" : "bg-emerald-500 text-white"}`}>
-          {source === "mock" ? (zh ? "示範模式" : "Demo") : source === "gemini" ? "Gemini" : "OpenRouter"}
+          {source === "mock" ? (zh ? "示範模式" : "Demo") : source === "gemini" ? "Gemini" : source === "azure" ? "Azure OpenAI" : "OpenRouter"}
         </span>
       </div>
 

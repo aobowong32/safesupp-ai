@@ -152,8 +152,65 @@ async function analyzeWithOpenRouter(
   return normalizeAnalysis(parseModelJson(text), lang);
 }
 
+function normalizeAzureEndpoint(endpoint: string): string {
+  let e = endpoint.trim().replace(/\/+$/, "");
+  if (e.toLowerCase().endsWith("/openai")) e = e.slice(0, -"/openai".length);
+  return e;
+}
+
+async function analyzeWithAzure(
+  key: string,
+  endpoint: string,
+  deployment: string,
+  apiVersion: string,
+  dataUrl: string,
+  lang: Lang
+): Promise<SupplementAnalysis> {
+  const base = normalizeAzureEndpoint(endpoint);
+  if (!/^https:\/\//i.test(base)) {
+    throw new Error("Azure endpoint must start with https://");
+  }
+  const url = `${base}/openai/deployments/${encodeURIComponent(deployment)}/chat/completions?api-version=${encodeURIComponent(apiVersion)}`;
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "api-key": key },
+    body: JSON.stringify({
+      temperature: 0.2,
+      response_format: { type: "json_object" },
+      messages: [
+        { role: "system", content: lang === "zh" ? SYSTEM_ZH : SYSTEM_EN },
+        {
+          role: "user",
+          content: [
+            {
+              type: "text",
+              text:
+                lang === "zh"
+                  ? "請分析呢張保健品標籤相，只輸出 JSON。"
+                  : "Analyse this supplement label image and output only the JSON.",
+            },
+            { type: "image_url", image_url: { url: dataUrl } },
+          ],
+        },
+      ],
+    }),
+  });
+  if (!res.ok) {
+    throw new Error(`Azure OpenAI HTTP ${res.status}: ${(await res.text()).slice(0, 300)}`);
+  }
+  const json = await res.json();
+  const text: string | undefined = json?.choices?.[0]?.message?.content;
+  if (!text) throw new Error("Azure OpenAI returned no text");
+  return normalizeAnalysis(parseModelJson(text), lang);
+}
+
+function redact(text: string, key: string): string {
+  if (!key) return text;
+  return text.split(key).join("••••");
+}
+
 export async function POST(req: NextRequest) {
-  let body: { imageDataUrl?: string; lang?: string; sampleId?: string };
+  let body: { imageDataUrl?: string; lang?: string; sampleId?: string; strict?: boolean };
   try {
     body = await req.json();
   } catch {
@@ -191,31 +248,98 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  // 2) 有 API Key → 真實圖片辨識；失敗就平滑 fallback 去 Mock
-  const geminiKey = process.env.GEMINI_API_KEY?.trim();
-  const openrouterKey = process.env.OPENROUTER_API_KEY?.trim();
+  // 2) API Key：優先使用請求 header（用家在介面即時貼上），否則用環境變數
+  const headerKey = req.headers.get("x-ai-key")?.trim() || "";
+  const headerProvider = req.headers.get("x-ai-provider")?.trim().toLowerCase() || "";
+  const headerModel = req.headers.get("x-ai-model")?.trim() || "";
+  const headerEndpoint = req.headers.get("x-ai-endpoint")?.trim() || "";
+  const headerVersion = req.headers.get("x-ai-version")?.trim() || "";
+
+  const envGeminiKey = process.env.GEMINI_API_KEY?.trim() || "";
+  const envOpenrouterKey = process.env.OPENROUTER_API_KEY?.trim() || "";
+  const envAzureKey = process.env.AZURE_OPENAI_API_KEY?.trim() || "";
+  const envAzureEndpoint = process.env.AZURE_OPENAI_ENDPOINT?.trim() || "";
+  const envAzureDeployment = process.env.AZURE_OPENAI_DEPLOYMENT?.trim() || "gpt-4o-mini";
+  const envAzureVersion = process.env.AZURE_OPENAI_API_VERSION?.trim() || "2024-10-21";
+
+  let geminiKey = "";
+  let openrouterKey = "";
+  let azureKey = "";
+  let azureEndpoint = "";
+  let azureDeployment = envAzureDeployment;
+  let azureVersion = envAzureVersion;
+  let geminiModel = process.env.GEMINI_MODEL?.trim() || "gemini-2.5-flash";
+  let openrouterModel = process.env.OPENROUTER_MODEL?.trim() || "google/gemini-2.5-flash";
+
+  if (headerKey) {
+    if (headerProvider === "gemini") {
+      geminiKey = headerKey;
+      if (headerModel) geminiModel = headerModel;
+    } else if (headerProvider === "azure") {
+      azureKey = headerKey;
+      azureEndpoint = headerEndpoint;
+      azureDeployment = headerModel || "gpt-4o-mini";
+      azureVersion = headerVersion || "2024-10-21";
+    } else {
+      openrouterKey = headerKey;
+      if (headerModel) openrouterModel = headerModel;
+    }
+  } else {
+    geminiKey = envGeminiKey;
+    openrouterKey = envOpenrouterKey;
+    azureKey = envAzureKey;
+    azureEndpoint = envAzureEndpoint;
+  }
 
   let lastError = "";
   if (geminiKey) {
     try {
-      const model = process.env.GEMINI_MODEL?.trim() || "gemini-2.5-flash";
-      const data = await analyzeWithGemini(geminiKey, model, imageDataUrl, lang);
-      return NextResponse.json<AnalyzeResponse>({ ok: true, source: "gemini", model, data });
+      const data = await analyzeWithGemini(geminiKey, geminiModel, imageDataUrl, lang);
+      return NextResponse.json<AnalyzeResponse>({ ok: true, source: "gemini", model: geminiModel, data });
     } catch (e) {
-      lastError = e instanceof Error ? e.message : String(e);
+      lastError = redact(e instanceof Error ? e.message : String(e), geminiKey);
     }
   }
   if (openrouterKey) {
     try {
-      const model = process.env.OPENROUTER_MODEL?.trim() || "google/gemini-2.5-flash";
-      const data = await analyzeWithOpenRouter(openrouterKey, model, imageDataUrl, lang);
-      return NextResponse.json<AnalyzeResponse>({ ok: true, source: "openrouter", model, data });
+      const data = await analyzeWithOpenRouter(openrouterKey, openrouterModel, imageDataUrl, lang);
+      return NextResponse.json<AnalyzeResponse>({ ok: true, source: "openrouter", model: openrouterModel, data });
     } catch (e) {
-      lastError = (lastError ? lastError + " | " : "") + (e instanceof Error ? e.message : String(e));
+      lastError = redact(
+        (lastError ? lastError + " | " : "") + (e instanceof Error ? e.message : String(e)),
+        openrouterKey
+      );
+    }
+  }
+  if (azureKey) {
+    try {
+      if (!azureEndpoint) throw new Error("Missing Azure endpoint (https://<resource>.openai.azure.com)");
+      const data = await analyzeWithAzure(azureKey, azureEndpoint, azureDeployment, azureVersion, imageDataUrl, lang);
+      return NextResponse.json<AnalyzeResponse>({ ok: true, source: "azure", model: azureDeployment, data });
+    } catch (e) {
+      lastError = redact(
+        (lastError ? lastError + " | " : "") + (e instanceof Error ? e.message : String(e)),
+        azureKey
+      );
     }
   }
 
-  // 3) 無 Key 或全部失敗 → Mock Simulation，永不報錯
+  // 3) 嚴格模式（介面「測試連線」用）：回傳真正錯誤，方便用家知道 Key／餘額／模型問題
+  if (body.strict) {
+    return NextResponse.json<AnalyzeResponse>(
+      {
+        ok: false,
+        source: "mock",
+        model: "none",
+        data: normalizeAnalysis({}, lang),
+        error: lastError ? "AI_FAILED" : "NO_API_KEY",
+        note: lastError || "未偵測到 API Key",
+      },
+      { status: 502 }
+    );
+  }
+
+  // 4) 無 Key 或全部失敗 → Mock Simulation，永不報錯
   const mock = mockFromSamples(lang);
   return NextResponse.json<AnalyzeResponse>({
     ...mock,
@@ -232,6 +356,7 @@ export async function GET() {
     configured: {
       gemini: Boolean(process.env.GEMINI_API_KEY),
       openrouter: Boolean(process.env.OPENROUTER_API_KEY),
+      azure: Boolean(process.env.AZURE_OPENAI_API_KEY && process.env.AZURE_OPENAI_ENDPOINT),
     },
   });
 }

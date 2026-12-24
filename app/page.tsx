@@ -3,12 +3,15 @@
 import { useCallback, useMemo, useState } from "react";
 import Header from "@/components/Header";
 import Disclaimer from "@/components/Disclaimer";
+import ApiSettings from "@/components/ApiSettings";
 import UploadZone from "@/components/UploadZone";
 import ResultCard from "@/components/ResultCard";
 import OverlapAlert from "@/components/OverlapAlert";
 import MyList from "@/components/MyList";
 import { SAMPLE_SUPPLEMENTS } from "@/lib/samples";
 import { findOverlaps } from "@/lib/overlap";
+import { makeLabelImage } from "@/lib/labelImage";
+import { useApiConfig } from "@/lib/useApiConfig";
 import { useMyList } from "@/lib/useMyList";
 import { useReadAloud } from "@/lib/useReadAloud";
 import {
@@ -48,7 +51,7 @@ async function fileToDataUrl(file: File, maxDim = 1280): Promise<string> {
   }
 }
 
-type Source = "gemini" | "openrouter" | "mock";
+type Source = "gemini" | "openrouter" | "azure" | "mock";
 
 export default function Home() {
   const [lang, setLang] = useState<Lang>("zh");
@@ -68,6 +71,7 @@ export default function Home() {
 
   const { list, add, remove, clear } = useMyList();
   const tts = useReadAloud();
+  const apiCfg = useApiConfig();
 
   const zh = lang === "zh";
   const display: SupplementAnalysis | null = zh ? resultZh : resultEn;
@@ -89,16 +93,26 @@ export default function Home() {
 
   const postAnalyze = useCallback(
     async (payload: { imageDataUrl?: string; lang: Lang; sampleId?: string }) => {
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      if (apiCfg.config?.key) {
+        headers["x-ai-provider"] = apiCfg.config.provider;
+        headers["x-ai-key"] = apiCfg.config.key;
+        headers["x-ai-model"] = apiCfg.config.model;
+        if (apiCfg.config.provider === "azure") {
+          headers["x-ai-endpoint"] = apiCfg.config.endpoint || "";
+          headers["x-ai-version"] = apiCfg.config.apiVersion || "2024-10-21";
+        }
+      }
       const res = await fetch("/api/analyze", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers,
         body: JSON.stringify(payload),
       });
       const json = (await res.json()) as AnalyzeResponse;
       if (!res.ok || !json.ok) throw new Error(json.error || "ANALYZE_FAILED");
       return json;
     },
-    []
+    [apiCfg.config]
   );
 
   const runSample = useCallback(
@@ -110,15 +124,41 @@ export default function Home() {
       setNote(undefined);
       tts.stop();
       try {
-        const json = await postAnalyze({ sampleId, lang });
-        ensurePair(json.data, lang, sampleId);
-        setSource(json.source);
-        setModel(json.model);
-        setNote(json.note);
-        setPreviewUrl(null);
-        setPreviewName(sample.meta[lang]);
-        setAddedHint("none");
-        setLastSampleId(sampleId);
+        if (apiCfg.config?.key) {
+          // 已設定真 API Key：畫一張範例標籤圖，行真實 AI 辨識
+          const dataUrl = makeLabelImage(sample.labelText, "DIETARY SUPPLEMENT");
+          setPreviewUrl(dataUrl);
+          setPreviewName(sample.meta[lang]);
+          setLastSampleId(sampleId);
+          setResultZh(null);
+          setResultEn(null);
+          const json = await postAnalyze({ imageDataUrl: dataUrl, lang });
+          if (json.source === "mock") {
+            // 真 API 失敗：仍用返點擊嘅範例資料，並顯示 fallback 提示
+            ensurePair(sample[lang], lang, sampleId);
+          } else if (lang === "zh") {
+            setResultZh(json.data);
+            setResultEn(json.data);
+          } else {
+            setResultEn(json.data);
+            setResultZh(json.data);
+          }
+          setSource(json.source);
+          setModel(json.model);
+          setNote(json.note);
+          setAddedHint("none");
+        } else {
+          // 未設定 Key：用 sampleId 走 Mock Simulation（即時、穩定）
+          const json = await postAnalyze({ sampleId, lang });
+          ensurePair(json.data, lang, sampleId);
+          setSource(json.source);
+          setModel(json.model);
+          setNote(json.note);
+          setPreviewUrl(null);
+          setPreviewName(sample.meta[lang]);
+          setAddedHint("none");
+          setLastSampleId(sampleId);
+        }
       } catch {
         ensurePair(sample[lang], lang, sampleId);
         setSource("mock");
@@ -133,7 +173,7 @@ export default function Home() {
         setStatus("");
       }
     },
-    [ensurePair, lang, postAnalyze, tts, zh]
+    [apiCfg.config, ensurePair, lang, postAnalyze, tts, zh]
   );
 
   const runFile = useCallback(
@@ -224,11 +264,24 @@ export default function Home() {
         onLangChange={handleLangChange}
         big={big}
         onBigToggle={() => setBig((v) => !v)}
-        modeInfo={source ? { source, model } : null}
+        modeInfo={
+          source
+            ? { source, model }
+            : apiCfg.config
+              ? { source: apiCfg.config.provider, model: apiCfg.config.model }
+              : null
+        }
       />
 
       <main className="mx-auto flex max-w-5xl flex-col gap-6 px-4 py-6 md:px-6 md:py-8">
         <Disclaimer lang={lang} />
+
+        <ApiSettings
+          lang={lang}
+          config={apiCfg.config}
+          onSave={apiCfg.save}
+          onClear={apiCfg.clear}
+        />
 
         <UploadZone lang={lang} busy={busy} statusText={status} onFile={runFile} onSample={runSample} />
 

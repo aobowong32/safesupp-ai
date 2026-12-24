@@ -65,9 +65,21 @@
 npm install
 ```
 
-### 2. 設定環境變數（可選）
+### 2. 啟用真實 AI 辨識（三選一）
 
-複製 `.env.example` 為 `.env.local`，填入至少一個 API Key 以啟用真實圖片辨識：
+**方法 A：網頁介面即時設定（最簡單，唔使改檔案）**
+
+1. 打開 `http://localhost:3000`
+2. 撳 **「設定 API Key」**
+3. 選 **OpenRouter**（推薦）、**Azure OpenAI**（可用 Azure 額度）或 Google Gemini
+4. 貼上 API Key／Endpoint／Deployment → 撳 **「儲存並測試連線」**
+5. 見到 ✅「已連線」即代表真實圖片辨識已啟用
+
+> Key 只儲存在你部機嘅瀏覽器 `localStorage`，唔會寫入程式碼或 GitHub。正式上線建議用環境變數（方法 B）。
+
+**方法 B：環境變數（正式部署用）**
+
+複製 `.env.example` 為 `.env.local`，填入至少一個供應商設定：
 
 ```bash
 cp .env.example .env.local
@@ -76,15 +88,21 @@ cp .env.example .env.local
 編輯 `.env.local`：
 
 ```bash
-# 二選一即可，兩者都不填＝使用 Mock Simulation 示範模式
+# 三選一即可，全部不填＝使用 Mock Simulation 示範模式
 
-# 選項 A：Google Gemini（香港 IP 不一定支援，建議用 OpenRouter）
-GEMINI_API_KEY=你的 Gemini API Key
-GEMINI_MODEL=gemini-2.5-flash
-
-# 選項 B：OpenRouter（香港可用）
+# 選項 A：OpenRouter（香港可用，最簡單）
 OPENROUTER_API_KEY=你的 OpenRouter API Key
 OPENROUTER_MODEL=google/gemini-2.5-flash
+
+# 選項 B：Azure OpenAI（可用 Azure 送的額度）
+AZURE_OPENAI_API_KEY=你的 Azure OpenAI Key
+AZURE_OPENAI_ENDPOINT=https://your-resource.openai.azure.com
+AZURE_OPENAI_DEPLOYMENT=gpt-4o-mini
+AZURE_OPENAI_API_VERSION=2024-10-21
+
+# 選項 C：Google Gemini（香港 IP 不一定支援）
+GEMINI_API_KEY=你的 Gemini API Key
+GEMINI_MODEL=gemini-2.5-flash
 ```
 
 > 安全提示：不要將 `.env.local` 上載到 GitHub。專案 `.gitignore` 已排除所有 `.env*` 檔案。
@@ -148,6 +166,15 @@ vercel --prod
 | `OPENROUTER_API_KEY` | 你的 OpenRouter API Key |
 | `OPENROUTER_MODEL` | `google/gemini-2.5-flash`（可選） |
 
+或（如果用 Azure OpenAI）：
+
+| 變數名 | 值 |
+|--------|-----|
+| `AZURE_OPENAI_API_KEY` | 你的 Azure OpenAI Key |
+| `AZURE_OPENAI_ENDPOINT` | `https://your-resource.openai.azure.com` |
+| `AZURE_OPENAI_DEPLOYMENT` | 你的 deployment 名稱（例如 `gpt-4o-mini`） |
+| `AZURE_OPENAI_API_VERSION` | `2024-10-21`（可選） |
+
 或（如果用 Gemini）：
 
 | 變數名 | 值 |
@@ -155,7 +182,7 @@ vercel --prod
 | `GEMINI_API_KEY` | 你的 Gemini API Key |
 | `GEMINI_MODEL` | `gemini-2.5-flash`（可選） |
 
-> 注意：香港 IP 使用 Google AI Studio / Gemini API 可能會被限制；建議優先用 OpenRouter。
+> 注意：香港 IP 使用 Google AI Studio / Gemini API 可能會被限制；建議優先用 OpenRouter 或 Azure OpenAI。
 
 ### 方法二：GitHub 連結 Vercel
 

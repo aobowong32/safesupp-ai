@@ -25,9 +25,13 @@ export default function Header({ lang, onLangChange, big, onBigToggle, modeInfo 
         ? zh
           ? `AI：OpenRouter（${modeInfo.model}）`
           : `AI: OpenRouter (${modeInfo.model})`
-        : zh
-          ? "示範模式：Mock Simulation（未設定 API Key）"
-          : "Demo mode: Mock Simulation (no API key set)";
+        : modeInfo.source === "azure"
+          ? zh
+            ? `AI：Azure OpenAI（${modeInfo.model}）`
+            : `AI: Azure OpenAI (${modeInfo.model})`
+          : zh
+            ? "示範模式：Mock Simulation（未設定 API Key）"
+            : "Demo mode: Mock Simulation (no API key set)";
 
   return (
     <header className="sticky top-0 z-30 border-b border-navy-800 bg-navy-900 text-white shadow-lg">

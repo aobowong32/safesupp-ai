@@ -27,7 +27,7 @@ export interface SavedSupplement extends SupplementAnalysis {
 export interface AnalyzeResponse {
   ok: boolean;
   /** gemini | openrouter | mock（mock＝示範模擬，未設定 API Key 或呼叫失敗時） */
-  source: "gemini" | "openrouter" | "mock";
+  source: "gemini" | "openrouter" | "azure" | "mock";
   /** 實際使用的模型名稱（mock 模式為 "mock-simulation"） */
   model: string;
   data: SupplementAnalysis;
